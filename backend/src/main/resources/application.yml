@@ -1,0 +1,53 @@
+server:
+  port: 8080
+  shutdown: graceful
+spring:
+  application:
+    name: journey-intelligence-api
+  servlet:
+    multipart:
+      max-file-size: 30MB
+      max-request-size: 35MB
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        max.block.ms: 2000
+        delivery.timeout.ms: 5000
+        request.timeout.ms: 3000
+app:
+  clickhouse:
+    url: ${CLICKHOUSE_URL:jdbc:clickhouse://localhost:8123/journey}
+    user: ${CLICKHOUSE_USER:default}
+    password: ${CLICKHOUSE_PASSWORD:}
+  kafka:
+    publish-enabled: ${KAFKA_PUBLISH_ENABLED:true}
+  sync:
+    enabled: ${SYNC_ENABLED:true}
+    cron: ${SYNC_CRON:0 15 1 * * *}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics,loggers
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+logging:
+  level:
+    root: INFO
+    com.acme.journey: INFO
+    access: INFO
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

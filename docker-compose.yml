@@ -1,0 +1,21 @@
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.12
+    ports: ["8123:8123","9000:9000"]
+    environment: { CLICKHOUSE_DB: journey, CLICKHOUSE_USER: default, CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1 }
+    volumes: ["chdata:/var/lib/clickhouse","./clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    ulimits: { nofile: { soft: 262144, hard: 262144 } }
+  redpanda:
+    image: redpandadata/redpanda:v24.3.8
+    command: [redpanda,start,--overprovisioned,--smp,"1",--memory,"1G",--reserve-memory,"0M",--node-id,"0",--check=false,--kafka-addr,PLAINTEXT://0.0.0.0:9092,--advertise-kafka-addr,PLAINTEXT://localhost:9092]
+    ports: ["9092:9092","9644:9644"]
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    environment: { discovery.type: single-node, xpack.security.enabled: "false", ES_JAVA_OPTS: "-Xms512m -Xmx512m" }
+    ports: ["9200:9200"]
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports: ["9090:9090"]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+volumes:
+  chdata:
