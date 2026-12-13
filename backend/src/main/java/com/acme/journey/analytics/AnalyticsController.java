@@ -1,7 +1,9 @@
 package com.acme.journey.analytics;
 
 import com.acme.journey.analytics.AnalyticsModels.Comparison;
+import com.acme.journey.analytics.AnalyticsModels.CorrelationOverview;
 import com.acme.journey.analytics.AnalyticsModels.DailyPoint;
+import com.acme.journey.analytics.AnalyticsModels.ReconciliationRow;
 import com.acme.journey.analytics.AnalyticsModels.FunnelStep;
 import com.acme.journey.analytics.AnalyticsModels.Summary;
 import com.acme.journey.analytics.AnalyticsModels.TechnicalOverview;
@@ -48,6 +50,18 @@ public class AnalyticsController {
     public TechnicalOverview technical(@RequestParam(defaultValue = DateRange.DEFAULT_FROM) @DateTimeFormat(pattern = ISO) LocalDate from,
                                        @RequestParam(defaultValue = DateRange.DEFAULT_TO) @DateTimeFormat(pattern = ISO) LocalDate to) {
         return service.technical(new DateRange(from, to));
+    }
+
+    @GetMapping("/reconciliation")
+    public List<ReconciliationRow> reconciliation(@RequestParam(defaultValue = DateRange.DEFAULT_FROM) @DateTimeFormat(pattern = ISO) LocalDate from,
+                                                  @RequestParam(defaultValue = DateRange.DEFAULT_TO) @DateTimeFormat(pattern = ISO) LocalDate to) {
+        return service.reconciliation(new DateRange(from, to));
+    }
+
+    @GetMapping("/correlation")
+    public CorrelationOverview correlation(@RequestParam(defaultValue = DateRange.DEFAULT_FROM) @DateTimeFormat(pattern = ISO) LocalDate from,
+                                           @RequestParam(defaultValue = DateRange.DEFAULT_TO) @DateTimeFormat(pattern = ISO) LocalDate to) {
+        return service.correlation(new DateRange(from, to));
     }
 
     @GetMapping("/comparison")

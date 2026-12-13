@@ -6,7 +6,7 @@ import { Card } from '../components/Card';
 import { DataTable } from '../components/DataTable';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
-import { useAsync } from '../hooks/useAsync';
+import { useLiveData } from '../hooks/useLiveData';
 import type { LogFilters } from '../types/api';
 import { formatDateTime } from '../utils/format';
 
@@ -27,7 +27,7 @@ export default function LogsPage() {
     if (v) (filters as Record<string, unknown>)[key] = v;
   });
 
-  const logs = useAsync(() => observabilityApi.logs(filters), [params.toString()]);
+  const logs = useLiveData('logs', { ...filters }, () => observabilityApi.logs(filters));
 
   const apply = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

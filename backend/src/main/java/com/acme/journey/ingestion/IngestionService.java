@@ -1,5 +1,6 @@
 package com.acme.journey.ingestion;
 
+import com.acme.journey.common.event.RowsCommitted;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.io.IOException;
@@ -12,6 +13,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -20,18 +22,21 @@ public class IngestionService {
 
     private static final Logger log = LoggerFactory.getLogger(IngestionService.class);
 
-    private final Map<String, BatchIngester> ingesters;
+    private final Map<String, BatchIngester<?>> ingesters;
     private final IngestionAuditRepository audit;
     private final MeterRegistry metrics;
+    private final ApplicationEventPublisher events;
 
-    public IngestionService(List<BatchIngester> ingesters, IngestionAuditRepository audit, MeterRegistry metrics) {
+    public IngestionService(List<BatchIngester<?>> ingesters, IngestionAuditRepository audit, MeterRegistry metrics,
+                            ApplicationEventPublisher events) {
         this.ingesters = ingesters.stream().collect(Collectors.toMap(BatchIngester::key, Function.identity()));
         this.audit = audit;
         this.metrics = metrics;
+        this.events = events;
     }
 
     public IngestionResult ingest(String key, MultipartFile file) {
-        BatchIngester ingester = ingesters.get(key);
+        BatchIngester<?> ingester = ingesters.get(key);
         if (ingester == null) {
             throw new IllegalArgumentException("Unknown source '%s'. Supported: %s".formatted(key, ingesters.keySet()));
         }
@@ -59,7 +64,7 @@ public class IngestionService {
         }
     }
 
-    private void finish(UUID id, BatchIngester ingester, MultipartFile file, Instant started, Timer.Sample sample,
+    private void finish(UUID id, BatchIngester<?> ingester, MultipartFile file, Instant started, Timer.Sample sample,
                         IngestionResult result, String status, String details) {
         sample.stop(Timer.builder("journey.ingestion.duration").tag("source", ingester.sourceName())
                 .tag("status", status).register(metrics));
@@ -67,6 +72,9 @@ public class IngestionService {
                 .increment(result.rowsWritten());
         metrics.counter("journey.ingestion.rows", "source", ingester.sourceName(), "outcome", "rejected")
                 .increment(result.rowsRejected());
+        if (result.rowsWritten() > 0) {
+            events.publishEvent(RowsCommitted.of(ingester.sourceName(), result.rowsWritten()));
+        }
         log.info("Ingestion {} finished: status={} read={} written={} rejected={}", id, status,
                 result.rowsRead(), result.rowsWritten(), result.rowsRejected());
         try {

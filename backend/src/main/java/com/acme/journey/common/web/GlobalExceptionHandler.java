@@ -1,6 +1,7 @@
 package com.acme.journey.common.web;
 
 import com.acme.journey.ingestion.IngestionException;
+import com.acme.journey.ingestion.LiveIngestService;
 import java.net.URI;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,6 +36,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(storeDown ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.INTERNAL_SERVER_ERROR,
                 "Ingestion failed",
                 storeDown ? "ClickHouse is unavailable; nothing further was written. " + summary(ex) : summary(ex));
+    }
+
+    @ExceptionHandler(LiveIngestService.LiveUnavailableException.class)
+    ProblemDetail liveUnavailable(LiveIngestService.LiveUnavailableException ex) {
+        log.error("Live ingestion unavailable", ex);
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Event broker unavailable",
+                "The records were not accepted; retry the request. " + ex.getMessage());
     }
 
     private static String summary(IngestionException ex) {

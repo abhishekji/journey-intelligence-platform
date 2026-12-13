@@ -9,10 +9,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Template for streaming imports: subclasses only parse their format and emit rows; this class
- * owns batching (bounded memory), counters and rejection bookkeeping.
+ * Template for streaming imports: subclasses parse their format into records and map them to rows; this class
+ * owns batching (bounded memory), the enrichment hook, counters and rejection bookkeeping.
  */
-public abstract class BatchIngester {
+public abstract class BatchIngester<T> {
 
     static final int BATCH_SIZE = 500;
     private static final int MAX_SAMPLE_ERRORS = 5;
@@ -32,7 +32,18 @@ public abstract class BatchIngester {
 
     protected abstract String insertSql();
 
-    protected abstract void read(InputStream in, RowSink sink) throws IOException;
+    protected abstract void read(InputStream in, RowSink<T> sink) throws IOException;
+
+    protected abstract Object[] toRow(T record);
+
+    /** Cross-source correlation / normalisation applied to each batch just before it is written. */
+    protected List<T> enrich(List<T> batch) {
+        return batch;
+    }
+
+    /** Called after a batch was written to ClickHouse. */
+    protected void written(List<T> batch) {
+    }
 
     public final IngestionResult ingest(InputStream in) {
         Batch batch = new Batch();
@@ -46,17 +57,17 @@ public abstract class BatchIngester {
         }
     }
 
-    private final class Batch implements RowSink {
-        private final List<Object[]> pending = new ArrayList<>(BATCH_SIZE);
+    private final class Batch implements RowSink<T> {
+        private final List<T> pending = new ArrayList<>(BATCH_SIZE);
         private final List<String> errors = new ArrayList<>();
         private long read;
         private long written;
         private long rejected;
 
         @Override
-        public void accept(Object[] row) {
+        public void accept(T record) {
             read++;
-            pending.add(row);
+            pending.add(record);
             if (pending.size() >= BATCH_SIZE) {
                 flush();
             }
@@ -76,9 +87,11 @@ public abstract class BatchIngester {
             if (pending.isEmpty()) {
                 return;
             }
-            jdbc.batchUpdate(insertSql(), pending);
-            written += pending.size();
+            List<T> batch = enrich(List.copyOf(pending));
             pending.clear();
+            jdbc.batchUpdate(insertSql(), batch.stream().map(BatchIngester.this::toRow).toList());
+            written += batch.size();
+            BatchIngester.this.written(batch);
         }
 
         IngestionResult result() {

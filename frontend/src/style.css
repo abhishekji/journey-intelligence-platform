@@ -6,6 +6,8 @@ body{margin:0;background:#f4f6fb;color:var(--ink);font-family:Inter,system-ui,Ar
 .brand{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--brand);margin:0 8px 18px}
 .sidebar a{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;color:#4a5670;text-decoration:none;font-size:14px}
 .sidebar a:hover{background:#eef1f8}.sidebar a.active{background:var(--brand);color:#fff}
+.live{margin-top:auto;display:grid;gap:4px}.live small{color:#6d7890;font-size:11px}
+.live-on button{background:#dcf5e5;color:#17653a}.live-connecting button{background:#fdf0cc;color:#8a5a00}
 main{padding:28px 32px 70px;min-width:0;max-width:1400px}
 .page-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:20px}
 .header-actions{display:flex;gap:10px}

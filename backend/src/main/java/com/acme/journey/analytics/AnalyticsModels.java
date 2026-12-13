@@ -34,4 +34,20 @@ public final class AnalyticsModels {
 
     public record Comparison(Summary current, Summary previous) {
     }
+
+    /** Journey events (master data) vs Adobe reported numbers for one day and journey type. */
+    public record ReconciliationRow(LocalDate day, String journeyType, long journeyStarts, long journeyCompletions,
+                                    long adobeStarts, long adobeCompletions, long startsGap, long completionsGap) {
+    }
+
+    /** How ELK logs were linked to journeys at ingestion: DIRECT, TRACE, REQUEST or NONE. */
+    public record CorrelationCount(String status, long logs) {
+    }
+
+    /** Log volume and errors per journey type, possible because logs inherit the journey type when stored. */
+    public record JourneyTypeHealth(String journeyType, long logs, long errors, double p95Ms) {
+    }
+
+    public record CorrelationOverview(List<CorrelationCount> coverage, List<JourneyTypeHealth> byJourneyType) {
+    }
 }

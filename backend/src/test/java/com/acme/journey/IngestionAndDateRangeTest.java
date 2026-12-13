@@ -8,10 +8,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import com.acme.journey.common.web.DateRange;
+import com.acme.journey.correlation.RecordCorrelator;
 import com.acme.journey.ingestion.AdobeIngester;
 import com.acme.journey.ingestion.IngestionResult;
 import com.acme.journey.ingestion.JourneyEventPublisher;
 import com.acme.journey.ingestion.JourneyIngester;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -39,7 +41,7 @@ class IngestionAndDateRangeTest {
                 + ",STEP_STARTED,2026-01-01T00:00:00Z,1\n"
                 + "JRN-3,STEP_STARTED,not-a-time,1\n";
 
-        IngestionResult result = new JourneyIngester(jdbc, publisher).ingest(stream(csv));
+        IngestionResult result = new JourneyIngester(jdbc, publisher, new RecordCorrelator(jdbc, new SimpleMeterRegistry())).ingest(stream(csv));
 
         assertEquals(3, result.rowsRead());
         assertEquals(1, result.rowsWritten());
@@ -55,7 +57,7 @@ class IngestionAndDateRangeTest {
                 + "completions,orders,revenue,source_row_id\n"
                 + "01-10-2025,demo,LOAN_APPLICATION,WEB,MOBILE,10,8,5,3,2,100.50,A-1\n";
 
-        IngestionResult result = new AdobeIngester(jdbc).ingest(stream(csv));
+        IngestionResult result = new AdobeIngester(jdbc, new RecordCorrelator(jdbc, new SimpleMeterRegistry())).ingest(stream(csv));
 
         assertEquals(1, result.rowsWritten());
         assertEquals(0, result.rowsRejected());

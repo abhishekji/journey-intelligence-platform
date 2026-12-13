@@ -1,7 +1,9 @@
 package com.acme.journey.analytics;
 
 import com.acme.journey.analytics.AnalyticsModels.Comparison;
+import com.acme.journey.analytics.AnalyticsModels.CorrelationOverview;
 import com.acme.journey.analytics.AnalyticsModels.DailyPoint;
+import com.acme.journey.analytics.AnalyticsModels.ReconciliationRow;
 import com.acme.journey.analytics.AnalyticsModels.FunnelStep;
 import com.acme.journey.analytics.AnalyticsModels.Summary;
 import com.acme.journey.analytics.AnalyticsModels.TechnicalOverview;
@@ -41,6 +43,14 @@ public class AnalyticsService {
     public TechnicalOverview technical(DateRange range) {
         return new TechnicalOverview(repository.errorsByService(range), repository.statusCodes(range),
                 repository.topErrorCodes(range));
+    }
+
+    public List<ReconciliationRow> reconciliation(DateRange range) {
+        return repository.reconciliation(range);
+    }
+
+    public CorrelationOverview correlation(DateRange range) {
+        return new CorrelationOverview(repository.correlationCoverage(range), repository.healthByJourneyType(range));
     }
 
     public Comparison compare(DateRange current, DateRange previous) {

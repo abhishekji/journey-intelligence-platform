@@ -7,13 +7,14 @@ import { DataTable } from '../components/DataTable';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAsync } from '../hooks/useAsync';
+import { useLiveData } from '../hooks/useLiveData';
 import { formatDateTime, formatDuration, formatNumber } from '../utils/format';
 
 const LOGGER = 'com.acme.journey';
 const LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
 
 export default function SystemPage() {
-  const status = useAsync(() => observabilityApi.status(), []);
+  const status = useLiveData('system', {}, () => observabilityApi.status());
   const health = useAsync(() => actuatorApi.health(), []);
   const metrics = useAsync(async () => {
     const [heap, cpu, http] = await Promise.all([

@@ -2,6 +2,7 @@ import { Activity, FileSearch, LayoutDashboard, Route, ScrollText, UploadCloud }
 import { NavLink, Outlet } from 'react-router-dom';
 import { DebugPanel } from './DebugPanel';
 import { ErrorBoundary } from './ErrorBoundary';
+import { LiveIndicator } from './LiveIndicator';
 
 const links = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -24,6 +25,7 @@ export function Layout() {
             <Icon size={16} /> {label}
           </NavLink>
         ))}
+        <LiveIndicator />
       </nav>
       <main>
         <ErrorBoundary>

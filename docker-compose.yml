@@ -5,10 +5,36 @@ services:
     environment: { CLICKHOUSE_DB: journey, CLICKHOUSE_USER: default, CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1 }
     volumes: ["chdata:/var/lib/clickhouse","./clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
     ulimits: { nofile: { soft: 262144, hard: 262144 } }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
   redpanda:
     image: redpandadata/redpanda:v24.3.8
-    command: [redpanda,start,--overprovisioned,--smp,"1",--memory,"1G",--reserve-memory,"0M",--node-id,"0",--check=false,--kafka-addr,PLAINTEXT://0.0.0.0:9092,--advertise-kafka-addr,PLAINTEXT://localhost:9092]
+    command: [redpanda,start,--overprovisioned,--smp,"1",--memory,"1G",--reserve-memory,"0M",--node-id,"0",--check=false,--kafka-addr,"internal://0.0.0.0:29092,external://0.0.0.0:9092",--advertise-kafka-addr,"internal://redpanda:29092,external://localhost:9092"]
     ports: ["9092:9092","9644:9644"]
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  backend:
+    build: ./backend
+    environment:
+      CLICKHOUSE_URL: jdbc:clickhouse://clickhouse:8123/journey
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:29092
+      LIVE_SIMULATOR_ENABLED: ${LIVE_SIMULATOR_ENABLED:-false}
+      LIVE_SIMULATOR_RATE: ${LIVE_SIMULATOR_RATE:-3}
+    ports: ["${BACKEND_PORT:-8080}:8080"]
+    depends_on:
+      clickhouse: { condition: service_healthy }
+      redpanda: { condition: service_healthy }
+    volumes: ["applogs:/app/logs"]
+  frontend:
+    build: ./frontend
+    ports: ["${FRONTEND_PORT:-5173}:80"]
+    depends_on: [backend]
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
     environment: { discovery.type: single-node, xpack.security.enabled: "false", ES_JAVA_OPTS: "-Xms512m -Xmx512m" }
@@ -19,3 +45,4 @@ services:
     volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
 volumes:
   chdata:
+  applogs:

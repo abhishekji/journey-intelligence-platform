@@ -6,14 +6,14 @@ import { Card } from '../components/Card';
 import { DataTable } from '../components/DataTable';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
-import { useAsync } from '../hooks/useAsync';
+import { useLiveData } from '../hooks/useLiveData';
 import { formatDateTime } from '../utils/format';
 
 export default function JourneysPage() {
   const { journeyId } = useParams();
   const navigate = useNavigate();
   const [query, setQuery] = useState(journeyId ?? '');
-  const failed = useAsync(() => observabilityApi.failedJourneys(20), []);
+  const failed = useLiveData('failures', { limit: 20 }, () => observabilityApi.failedJourneys(20));
 
   const search = (e: FormEvent) => {
     e.preventDefault();
@@ -64,7 +64,7 @@ export default function JourneysPage() {
 }
 
 function TracePanel({ journeyId }: { journeyId: string }) {
-  const trace = useAsync(() => observabilityApi.trace(journeyId), [journeyId]);
+  const trace = useLiveData('trace', { journeyId }, () => observabilityApi.trace(journeyId));
   return (
     <AsyncView state={trace}>
       {(t) => (

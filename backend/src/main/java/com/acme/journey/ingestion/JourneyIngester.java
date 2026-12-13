@@ -7,7 +7,10 @@ import java.io.Reader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.List;
+import java.util.List;
 import java.util.UUID;
+import com.acme.journey.correlation.RecordCorrelator;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -15,17 +18,19 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
-public class JourneyIngester extends BatchIngester {
+public class JourneyIngester extends BatchIngester<JourneyEvent> {
 
-    private static final String SQL = "INSERT INTO journey.journey_events (event_id,journey_id,customer_ref,session_id,"
+    static final String SQL = "INSERT INTO journey.journey_events (event_id,journey_id,customer_ref,session_id,"
             + "journey_type,event_type,step_id,step_sequence,event_time,channel,device,status,trace_id,request_id,amount,"
             + "currency,file_size_bytes,duration_ms,error_code,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
 
     private final JourneyEventPublisher publisher;
+    private final RecordCorrelator correlator;
 
-    public JourneyIngester(JdbcTemplate jdbc, JourneyEventPublisher publisher) {
+    public JourneyIngester(JdbcTemplate jdbc, JourneyEventPublisher publisher, RecordCorrelator correlator) {
         super(jdbc);
         this.publisher = publisher;
+        this.correlator = correlator;
     }
 
     @Override
@@ -44,7 +49,7 @@ public class JourneyIngester extends BatchIngester {
     }
 
     @Override
-    protected void read(InputStream in, RowSink sink) throws IOException {
+    protected void read(InputStream in, RowSink<JourneyEvent> sink) throws IOException {
         try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
              CSVParser parser = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).build().parse(reader)) {
             for (CSVRecord r : parser) {
@@ -55,10 +60,24 @@ public class JourneyIngester extends BatchIngester {
                     sink.reject(ex.getMessage());
                     continue;
                 }
-                sink.accept(event.toRow());
-                publisher.publish(event);
+                sink.accept(event);
             }
         }
+    }
+
+    @Override
+    protected Object[] toRow(JourneyEvent event) {
+        return event.toRow();
+    }
+
+    @Override
+    protected List<JourneyEvent> enrich(List<JourneyEvent> batch) {
+        return correlator.journeys(batch);
+    }
+
+    @Override
+    protected void written(List<JourneyEvent> batch) {
+        batch.forEach(publisher::publish);
     }
 
     static JourneyEvent parse(CSVRecord r) {

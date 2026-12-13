@@ -17,19 +17,27 @@ import { DataTable } from '../components/DataTable';
 import { DateRangeFilter } from '../components/DateRangeFilter';
 import { KpiCard } from '../components/KpiCard';
 import { PageHeader } from '../components/PageHeader';
-import { useAsync } from '../hooks/useAsync';
+import { select, useLiveData } from '../hooks/useLiveData';
 import { useDateRange } from '../hooks/useDateRange';
 import { formatInr, formatNumber } from '../utils/format';
 
 export default function DashboardPage() {
   const { range } = useDateRange();
-  const deps = [range.from, range.to];
-  const summary = useAsync(() => analyticsApi.summary(range), deps);
-  const daily = useAsync(() => analyticsApi.daily(range), deps);
-  const funnel = useAsync(() => analyticsApi.funnel(range), deps);
-  const technical = useAsync(() => analyticsApi.technical(range), deps);
+  const dashboard = useLiveData('dashboard', { from: range.from, to: range.to }, async () => {
+    const [summary, daily, funnel, technical] = await Promise.all([
+      analyticsApi.summary(range),
+      analyticsApi.daily(range),
+      analyticsApi.funnel(range),
+      analyticsApi.technical(range),
+    ]);
+    return { summary, daily, funnel, technical };
+  });
+  const summary = select(dashboard, (d) => d.summary);
+  const daily = select(dashboard, (d) => d.daily);
+  const funnel = select(dashboard, (d) => d.funnel);
+  const technical = select(dashboard, (d) => d.technical);
 
-  const refresh = () => [summary, daily, funnel, technical].forEach((s) => s.reload());
+  const refresh = dashboard.reload;
 
   return (
     <>
